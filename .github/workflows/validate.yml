@@ -5,6 +5,7 @@ on:
   pull_request:
   schedule:
     - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,7 +22,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: brands
   tests:
     runs-on: ubuntu-latest
     steps:

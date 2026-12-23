@@ -23,7 +23,9 @@ The garage never moves by itself. It opens or closes only when someone taps.
 
 ## Install
 
-1. In HACS, open the three-dot menu and choose **Custom repositories**. Add `https://github.com/natehuby76/starpilot-home-assistant` as an **Integration**.
+[![Open StarPilot in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=natehuby76&repository=starpilot-home-assistant&category=integration)
+
+1. Tap the button above. Or in HACS, open the three-dot menu, choose **Custom repositories** and add `https://github.com/natehuby76/starpilot-home-assistant` as an **Integration**.
 2. Download **StarPilot** and restart Home Assistant.
 3. Wake the comma. It appears under **Settings > Devices & services** by itself. If it does not, choose **Add integration**, search for StarPilot and enter the comma's IP address.
 4. Open **Configure** on StarPilot to check the garage, lights, thermostat and phones it chose for you.
