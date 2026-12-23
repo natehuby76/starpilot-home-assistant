@@ -30,7 +30,7 @@ The garage never moves by itself. It opens or closes only when someone taps.
 
 ## Link the iPhone app
 
-Under **Configure**, choose **Link a phone** and scan the code with the phone's camera. The app gets a Home page and shows the garage offer over whatever you have open.
+Under **Configure**, choose **Link a phone** and scan the code with the phone's camera. Your car and garage then show on Galaxy's home screen, and the garage offer appears over whatever you have open.
 
 ## Dashboard card
 
