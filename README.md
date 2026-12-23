@@ -2,6 +2,8 @@
 
 Connects a comma running [StarPilot](https://github.com/StarPilotHQ/StarPilot) to your home.
 
+> Early version. It has been tested with a simulated car, not yet on the road.
+
 - **Coming home.** A few minutes out, the heat goes up and the outside lights come on after dark. Your phone offers the garage with one tap.
 - **Left-behind check.** If you drive off with the garage open or lights on, you are asked whether to close them.
 - **Morning briefing.** Before you usually leave: drive time, weather, and whether to plug in or scrape the windshield.
