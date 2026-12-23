@@ -1,0 +1,182 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect your comma",
+        "description": "Your comma has to be awake and on the same network as Home Assistant. It is usually found by itself.",
+        "data": {"host": "IP address"},
+        "data_description": {"host": "On the comma, look under Settings, then Network."}
+      },
+      "confirm": {
+        "title": "Connect your comma",
+        "description": "Found a comma running Galaxy at {host}. Add it to Home Assistant?"
+      }
+    },
+    "error": {
+      "cannot_connect": "No comma running Galaxy answered there. Check that it is awake and on this network.",
+      "not_home_address": "Enter the comma's IPv4 address on your home network.",
+      "wrong_device": "A different comma answered at that address."
+    },
+    "abort": {
+      "already_configured": "This comma is already set up.",
+      "cannot_connect": "The comma did not answer.",
+      "not_home_address": "The comma has no usable address on this network.",
+      "wrong_device": "A different comma answered at that address.",
+      "reconfigure_successful": "The address was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "StarPilot",
+        "menu_options": {
+          "link": "Link a phone",
+          "unlink": "Unlink phones",
+          "arrival": "Coming home",
+          "garage": "Garage, left-behind check and notifications",
+          "briefing": "Morning briefing",
+          "drives": "Drive cards and car battery",
+          "offload": "Copy drive logs at home"
+        }
+      },
+      "arrival": {
+        "title": "Coming home",
+        "description": "Runs once when the car is close to home. Lights only come on after dark, and a thermostat that is off stays off. If the comma has no internet of its own, this runs when the car reaches your home Wi-Fi instead.",
+        "data": {
+          "arrival_enabled": "Get the house ready",
+          "arrival_minutes": "How long before you arrive",
+          "arrival_lights": "Lights to turn on",
+          "arrival_climate": "Thermostats to adjust",
+          "arrival_temperature": "Set them to",
+          "arrival_scene": "Also run this scene or script"
+        },
+        "data_description": {
+          "arrival_scene": "Runs without asking, so do not put a garage door or lock in it."
+        }
+      },
+      "garage": {
+        "title": "Garage, left-behind check and notifications",
+        "description": "The garage never moves by itself. You are offered it when you are close, and it opens or closes only when you tap.",
+        "data": {
+          "garage_doors": "Garage doors",
+          "left_behind_enabled": "Tell me if I drive off with something left open or on",
+          "left_behind_lights": "Lights to check",
+          "notify": "Phones to notify"
+        },
+        "data_description": {
+          "left_behind_lights": "Skipped while someone else is home.",
+          "notify": "Phones with the Home Assistant app. Linked StarPilot apps show the same offers without this."
+        }
+      },
+      "briefing": {
+        "title": "Morning briefing",
+        "description": "Sent before you usually leave. Your usual time is learned from when the car leaves home, which takes about three trips.",
+        "data": {
+          "briefing_enabled": "Send a morning briefing",
+          "briefing_minutes": "How long before you leave",
+          "leave_time": "Leave time on weekdays",
+          "weather": "Weather",
+          "travel_time_sensor": "Commute time sensor",
+          "plug_sensor": "Charger plugged-in sensor"
+        },
+        "data_description": {
+          "leave_time": "Leave empty to use what was learned.",
+          "travel_time_sensor": "For example from Waze Travel Time. Without one, your usual drive time is shown.",
+          "plug_sensor": "For electric cars and plug-in hybrids."
+        }
+      },
+      "drives": {
+        "title": "Drive cards and car battery",
+        "description": "The comma cannot read the fuel gauge, so fuel use is estimated from your car's average.",
+        "data": {
+          "consumption": "Average use",
+          "consumption_unit": "Unit",
+          "energy_price": "Price per litre, US gallon or kWh",
+          "battery_low": "Warn when the parked car's battery drops below"
+        }
+      },
+      "offload": {
+        "title": "Copy drive logs at home",
+        "description": "Copies new drive logs from the comma two minutes after you park at home, and stops if you drive off. Video is not copied and nothing is deleted from the comma.",
+        "data": {
+          "offload_enabled": "Copy logs when I get home",
+          "offload_folder": "Folder on this Home Assistant",
+          "offload_full_logs": "Copy full logs as well as the small ones",
+          "offload_check_updates": "Have the comma check for updates",
+          "offload_script": "Run this script when new drives are copied"
+        },
+        "data_description": {
+          "offload_folder": "Network storage added in Home Assistant shows up under /media or /share.",
+          "offload_check_updates": "Only checks. Nothing is installed.",
+          "offload_script": "Receives the folder and the list of drives, for example to start training on another computer."
+        }
+      },
+      "link": {
+        "title": "Link a phone",
+        "description": "Shows your home in the StarPilot app. Only a phone you link here can see your home or ask it to do anything.",
+        "data": {"name": "Name for this phone"}
+      },
+      "scan": {
+        "title": "Scan with your phone",
+        "description": "Point the phone's camera at this code. Already on that phone? [Open StarPilot]({page}) instead.\n\nThis code is a key to your home, so do not share it. It stops working in an hour if no phone uses it.\n\nWhen the app says it is linked, press Submit.",
+        "data": {"qr": "Link code"}
+      },
+      "unlink": {
+        "title": "Unlink phones",
+        "data": {"phones": "Phones to unlink"}
+      }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant is not allowed to write there. Use a folder under /media, or add yours to allowlist_external_dirs.",
+      "not_linked_yet": "No phone has used the code yet. Open StarPilot on the phone and try again.",
+      "too_many_phones": "Eight phones are already linked. Unlink one first."
+    },
+    "abort": {
+      "linked": "{name} is linked.",
+      "unlinked": "Those phones can no longer see or control anything here.",
+      "link_expired": "That code has expired. Start again."
+    }
+  },
+  "selector": {
+    "consumption_unit": {
+      "options": {"l_100km": "L/100 km", "mpg_us": "mpg (US)", "mpg_uk": "mpg (UK)", "kwh_100km": "kWh/100 km"}
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {"name": "State", "state": {"driving": "Driving", "standby": "On, not driving", "parked": "Parked", "asleep": "Asleep or out of reach"}},
+      "eta_home": {"name": "Time to home"},
+      "last_drive": {"name": "Last drive"},
+      "last_seen": {"name": "Last seen"},
+      "usual_leave": {"name": "Usual leave time"},
+      "car_battery": {"name": "Car battery"},
+      "temperature": {"name": "comma temperature"},
+      "free_storage": {"name": "Free storage"},
+      "offload": {"name": "Log copy", "state": {"idle": "Up to date", "copying": "Copying", "paused": "Paused", "blocked": "Needs a folder"}}
+    },
+    "binary_sensor": {
+      "at_home": {"name": "At home"},
+      "arriving": {"name": "Almost home"},
+      "needs_attention": {"name": "Needs attention"}
+    },
+    "button": {
+      "run_arrival": {"name": "Get the house ready"},
+      "send_briefing": {"name": "Send the briefing"},
+      "copy_logs": {"name": "Copy logs now"}
+    },
+    "event": {
+      "drive": {"name": "Drives", "state_attributes": {"event_type": {"state": {"finished": "Drive finished"}}}}
+    }
+  },
+  "issues": {
+    "no_tunnel": {
+      "title": "{name} can only be seen at home",
+      "description": "Galaxy is not paired on the comma, so Home Assistant cannot follow the car while you are out. The house still gets ready when the car reaches your Wi-Fi.\n\nTo get ready before you arrive, pair Galaxy on the comma and give the comma internet in the car."
+    },
+    "offload_folder": {
+      "title": "Drive logs cannot be saved",
+      "description": "Home Assistant is not allowed to write to {folder}. Choose a folder under /media in the StarPilot options, or add yours to allowlist_external_dirs."
+    }
+  }
+}

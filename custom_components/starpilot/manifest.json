@@ -1,0 +1,15 @@
+{
+  "domain": "starpilot",
+  "name": "StarPilot",
+  "after_dependencies": ["cloud", "mobile_app", "zeroconf"],
+  "codeowners": ["@natehuby76"],
+  "config_flow": true,
+  "dependencies": ["http", "webhook", "frontend"],
+  "documentation": "https://github.com/natehuby76/starpilot-home-assistant",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/natehuby76/starpilot-home-assistant/issues",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": ["_sp-galaxy._tcp.local."]
+}

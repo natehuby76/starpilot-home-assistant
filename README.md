@@ -1,0 +1,62 @@
+# StarPilot for Home Assistant
+
+Connects a comma running [StarPilot](https://github.com/StarPilotHQ/StarPilot) to your home.
+
+- **Coming home.** A few minutes out, the heat goes up and the outside lights come on after dark. Your phone offers the garage with one tap.
+- **Left-behind check.** If you drive off with the garage open or lights on, you are asked whether to close them.
+- **Morning briefing.** Before you usually leave: drive time, weather, and whether to plug in or scrape the windshield.
+- **Where the car is.** Its parked spot, last drive and whether it is home, with a dashboard card.
+- **Drive cards.** Drive time, distance, assisted share, takeovers and estimated fuel after each trip.
+- **Car and comma health.** Alerts for overheating, low storage, or a draining car battery.
+- **Log copies.** Optionally copies new drive logs when you park at home, then runs a script of yours.
+
+The garage never moves by itself. It opens or closes only when someone taps.
+
+## What you need
+
+- Home Assistant 2026.10 or newer. It does not need to be reachable from the internet.
+- A comma running StarPilot with Galaxy, on the same network as Home Assistant when it is parked at home.
+- To act before you arrive: Galaxy paired on the comma, and internet for the comma in the car. Without them, the house gets ready when the car reaches your Wi-Fi.
+- Optional: the StarPilot iPhone app, or the Home Assistant app for notifications.
+
+## Install
+
+1. In HACS, open the three-dot menu and choose **Custom repositories**. Add `https://github.com/natehuby76/starpilot-home-assistant` as an **Integration**.
+2. Download **StarPilot** and restart Home Assistant.
+3. Wake the comma. It appears under **Settings > Devices & services** by itself. If it does not, choose **Add integration**, search for StarPilot and enter the comma's IP address.
+4. Open **Configure** on StarPilot to check the garage, lights, thermostat and phones it chose for you.
+
+## Link the iPhone app
+
+Under **Configure**, choose **Link a phone** and scan the code with the phone's camera. The app gets a Home page and shows the garage offer over whatever you have open.
+
+## Dashboard card
+
+Edit a dashboard, add a card and search for **StarPilot**, or use:
+
+```yaml
+type: custom:starpilot-card
+```
+
+## Automations
+
+These events can start your own automations:
+
+| Event | When |
+| --- | --- |
+| `starpilot_arriving` | The car is close to home |
+| `starpilot_home` | The car got home |
+| `starpilot_left` | The car left home |
+| `starpilot_drive_finished` | A drive ended, with its details |
+| `starpilot_offload_finished` | New drive logs were copied, with `folder` and `drives` |
+
+## Privacy
+
+Home Assistant talks to the comma directly at home, and through your own Galaxy tunnel while you are out. Nothing is sent anywhere else. What a linked phone and your home say to each other is encrypted between the two, so the comma and the tunnel only pass it along. Unlinking a phone under **Configure** ends its access at once.
+
+## Good to know
+
+- Fuel use is an estimate from the average you enter. The comma cannot read the fuel gauge.
+- The usual leave time is learned from about three trips. You can also set it.
+- Takeovers are counted for drives analyzed by a StarPilot version that supports it.
+- On older StarPilot versions the car, trips and alerts work, but linked phones can only reach your home over your own network or remote address.
