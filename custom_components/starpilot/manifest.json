@@ -10,6 +10,6 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/natehuby76/starpilot-home-assistant/issues",
   "requirements": [],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "zeroconf": ["_sp-galaxy._tcp.local."]
 }

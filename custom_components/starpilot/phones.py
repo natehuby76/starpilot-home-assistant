@@ -58,10 +58,13 @@ class Phones:
     def _key(self, phone: str) -> bytes:
         return base64.urlsafe_b64decode(self.rows[phone]["key"] + "=")
 
-    def link(self, name: str) -> str:
+    def link(self, name: str | None = None) -> str:
         self.prune()
         if len(self.rows) >= MAX_PHONES:
             raise ValueError("Too many linked phones")
+        if name is None:
+            taken = {row.get("name") for row in self.rows.values()}
+            name = next(name for name in ("Phone", *(f"Phone {number}" for number in range(2, MAX_PHONES + 2))) if name not in taken)
         phone = secrets.token_hex(8)
         self.rows[phone] = {"name": name.strip()[:40] or "Phone", "key": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="),
                             "added": self._clock(), "seen": None}

@@ -4,13 +4,13 @@
     "step": {
       "user": {
         "title": "Connect your comma",
-        "description": "Your comma has to be awake and on the same network as Home Assistant. It is usually found by itself.",
+        "description": "No new comma was found by itself. Wake it, check that it is on the same network as Home Assistant, then try again or enter its address.",
         "data": {"host": "IP address"},
         "data_description": {"host": "On the comma, look under Settings, then Network."}
       },
       "confirm": {
         "title": "Connect your comma",
-        "description": "Found a comma running Galaxy at {host}. Add it to Home Assistant?"
+        "description": "Found a comma running Galaxy at {host}. Add it to Home Assistant? Your phone is next."
       }
     },
     "error": {
@@ -19,7 +19,7 @@
       "wrong_device": "A different comma answered at that address."
     },
     "abort": {
-      "already_configured": "This comma is already set up.",
+      "already_configured": "This comma is already set up. To add a phone, open Configure on StarPilot and choose Link a phone.",
       "cannot_connect": "The comma did not answer.",
       "not_home_address": "The comma has no usable address on this network.",
       "wrong_device": "A different comma answered at that address.",
@@ -112,10 +112,23 @@
           "offload_script": "Receives the folder and the list of drives, for example to start training on another computer."
         }
       },
-      "link": {
-        "title": "Link a phone",
-        "description": "Shows your home in the StarPilot app. Only a phone you link here can see your home or ask it to do anything.",
-        "data": {"name": "Name for this phone"}
+      "welcome": {
+        "title": "Add your phone",
+        "description": "**From another screen:** point the iPhone's camera at this code.\n\n**On the iPhone itself:** [open StarPilot]({page}).\n\nPress Submit once the app shows your home, or to skip this. The code is a key to your home, so do not share it.",
+        "data": {"qr": "Link code"}
+      },
+      "choices": {
+        "title": "Check what was picked",
+        "description": "These were chosen from what is in your home. Change anything that looks wrong, then press Submit. The garage only moves when you tap.",
+        "data": {
+          "garage_doors": "Garage doors",
+          "arrival_lights": "Lights to turn on when you get home",
+          "arrival_climate": "Thermostats to adjust",
+          "notify": "Phones to notify"
+        },
+        "data_description": {
+          "notify": "Phones with the Home Assistant app."
+        }
       },
       "scan": {
         "title": "Scan with your phone",
@@ -129,10 +142,10 @@
     },
     "error": {
       "folder_not_allowed": "Home Assistant is not allowed to write there. Use a folder under /media, or add yours to allowlist_external_dirs.",
-      "not_linked_yet": "No phone has used the code yet. Open StarPilot on the phone and try again.",
-      "too_many_phones": "Eight phones are already linked. Unlink one first."
+      "not_linked_yet": "No phone has used the code yet. Open StarPilot on the phone and try again."
     },
     "abort": {
+      "too_many_phones": "Eight phones are already linked. Unlink one first.",
       "linked": "{name} is linked.",
       "unlinked": "Those phones can no longer see or control anything here.",
       "link_expired": "That code has expired. Start again."

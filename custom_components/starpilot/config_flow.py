@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import ipaddress
 import re
+import time
 from typing import Any
 
 import aiohttp
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult, FlowType, OptionsFlow
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector as sel
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from homeassistant.util import dt as dt_util
 
 try:
     import probatio as vol
@@ -29,9 +32,12 @@ from .const import (
     OPT_OFFLOAD_SCRIPT, OPT_OFFLOAD_UPDATE, OPT_PLUG_SENSOR, OPT_TRAVEL_SENSOR, OPT_WEATHER, UNIT_KWH100, UNIT_L100, UNIT_MPG_UK,
     UNIT_MPG_US,
 )
+from .finder import nearby
 from .link import offer_link
 
 OUTSIDE = re.compile(r"outside|outdoor|porch|driveway|garage|front|exterior|patio|entry", re.IGNORECASE)
+SETUP = f"{DOMAIN}_setup"
+SETUP_SECONDS = 900
 LIGHTS = sel.EntitySelector(sel.EntitySelectorConfig(domain=["light", "switch"], multiple=True))
 
 
@@ -68,6 +74,7 @@ class StarPilotConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._host = ""
+        self._known = False
 
     @staticmethod
     @callback
@@ -84,6 +91,26 @@ class StarPilotConfigFlow(ConfigFlow, domain=DOMAIN):
         except GalaxyError:
             return None, "cannot_connect"
 
+    async def _find(self) -> str | None:
+        """The first comma that answers and is not set up yet. One comma can announce several addresses."""
+
+        async def check(host: str) -> tuple[str, str | None]:
+            return host, (await self._identify(host))[0]
+
+        checks = [asyncio.create_task(check(host)) for host in await nearby(self.hass)]
+        try:
+            for answer in asyncio.as_completed(checks):
+                host, device = await answer
+                if device in self._async_current_ids():
+                    self._known = True
+                elif device is not None:
+                    self._host = host
+                    return device
+        finally:
+            for task in checks:
+                task.cancel()
+        return None
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -94,10 +121,17 @@ class StarPilotConfigFlow(ConfigFlow, domain=DOMAIN):
             if device is not None:
                 if entry:
                     return self.async_update_reload_and_abort(entry, data_updates={CONF_HOST: host})
-                await self.async_set_unique_id(device)
+                await self.async_set_unique_id(device, raise_on_progress=False)
                 self._abort_if_unique_id_configured(updates={CONF_HOST: host})
                 return self._create(host, device)
             errors["base"] = error or "cannot_connect"
+            self._host = host
+        elif self.source != SOURCE_RECONFIGURE:
+            if device := await self._find():
+                await self.async_set_unique_id(device, raise_on_progress=False)
+                return self._create(self._host, device)
+            if self._known:
+                return self.async_abort(reason="already_configured")
         return self.async_show_form(step_id="user", data_schema=vol.Schema({vol.Required(CONF_HOST, default=self._host): str}), errors=errors)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -126,10 +160,25 @@ class StarPilotConfigFlow(ConfigFlow, domain=DOMAIN):
     def _create(self, host: str, device: str) -> ConfigFlowResult:
         return self.async_create_entry(title="StarPilot", data={CONF_HOST: host, CONF_DEVICE: device}, options=suggest(self.hass))
 
+    async def async_on_create_entry(self, result: ConfigFlowResult) -> ConfigFlowResult:
+        """Setup carries straight on to linking a phone and checking what was chosen."""
+        entry = result["result"]
+        if entry.state is ConfigEntryState.LOADED:
+            # The frontend may open its own options flow instead of this one, so both start from the same note.
+            self.hass.data.setdefault(SETUP, {})[entry.entry_id] = (time.monotonic(), None)
+            flow = await self.hass.config_entries.options.async_init(entry.entry_id)
+            result["next_flow"] = (FlowType.OPTIONS_FLOW, flow["flow_id"])
+        return result
+
 
 class StarPilotOptionsFlow(OptionsFlow):
     def __init__(self) -> None:
         self._linking: str | None = None
+
+    def _phones(self) -> sel.SelectSelector:
+        names = {name for name in self.hass.services.async_services().get("notify", {}) if name.startswith("mobile_app_")}
+        return sel.SelectSelector(sel.SelectSelectorConfig(
+            options=sorted(names | set(self.config_entry.options.get(OPT_NOTIFY, []))), multiple=True, custom_value=False))
 
     def _form(self, step: str, fields: Mapping[Any, Any]) -> ConfigFlowResult:
         return self.async_show_form(step_id=step, data_schema=self.add_suggested_values_to_schema(
@@ -141,6 +190,14 @@ class StarPilotOptionsFlow(OptionsFlow):
         return self.async_create_entry(data={**kept, **user_input})
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        started, phone = self.hass.data.get(SETUP, {}).get(self.config_entry.entry_id, (None, None))
+        if started is not None and time.monotonic() - started < SETUP_SECONDS:
+            rows = self.config_entry.runtime_data.phones.rows
+            if phone not in rows:
+                phone = self._link()
+                self.hass.data[SETUP][self.config_entry.entry_id] = (started, phone)
+            self._linking = phone
+            return await self.async_step_welcome()
         menu = ["link", "arrival", "garage", "briefing", "drives", "offload"]
         if self.config_entry.runtime_data.phones.rows:
             menu.insert(1, "unlink")
@@ -163,13 +220,11 @@ class StarPilotOptionsFlow(OptionsFlow):
         fields = (OPT_GARAGE, OPT_LEFT_BEHIND, OPT_LEFT_LIGHTS, OPT_NOTIFY)
         if user_input is not None:
             return self._save(fields, user_input)
-        phones = sorted({name for name in self.hass.services.async_services().get("notify", {}) if name.startswith("mobile_app_")}
-                        | set(self.config_entry.options.get(OPT_NOTIFY, [])))
         return self._form("garage", {
             vol.Optional(OPT_GARAGE): sel.EntitySelector(sel.EntitySelectorConfig(domain="cover", multiple=True)),
             vol.Required(OPT_LEFT_BEHIND): sel.BooleanSelector(),
             vol.Optional(OPT_LEFT_LIGHTS): LIGHTS,
-            vol.Optional(OPT_NOTIFY): sel.SelectSelector(sel.SelectSelectorConfig(options=phones, multiple=True, custom_value=False)),
+            vol.Optional(OPT_NOTIFY): self._phones(),
         })
 
     async def async_step_briefing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -214,18 +269,40 @@ class StarPilotOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="offload", errors=errors, data_schema=self.add_suggested_values_to_schema(
             schema, user_input or {**DEFAULTS, **self.config_entry.options}))
 
+    def _link(self) -> str:
+        car = self.config_entry.runtime_data
+        phone = car.phones.link()
+        car.save()
+        return phone
+
     async def async_step_link(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
+        try:
+            self._linking = self._link()
+        except ValueError:
+            return self.async_abort(reason="too_many_phones")
+        return await self.async_step_scan()
+
+    async def async_step_welcome(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._linking not in self.config_entry.runtime_data.phones.rows:
+            return self.async_abort(reason="link_expired")
         if user_input is not None:
-            car = self.config_entry.runtime_data
-            try:
-                self._linking = car.phones.link(user_input["name"])
-            except ValueError:
-                errors["base"] = "too_many_phones"
-            else:
-                car.save()
-                return await self.async_step_scan()
-        return self.async_show_form(step_id="link", data_schema=vol.Schema({vol.Required("name", default="My phone"): str}), errors=errors)
+            self.hass.data[SETUP].pop(self.config_entry.entry_id, None)
+            for flow in self.hass.config_entries.options.async_progress_by_handler(self.config_entry.entry_id):
+                if flow["flow_id"] != self.flow_id:
+                    self.hass.config_entries.options.async_abort(flow["flow_id"])
+            return await self.async_step_choices()
+        return self._code("welcome", {})
+
+    async def async_step_choices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        fields = (OPT_GARAGE, OPT_ARRIVAL_LIGHTS, OPT_ARRIVAL_CLIMATE, OPT_NOTIFY)
+        if user_input is not None:
+            return self._save(fields, user_input)
+        return self._form("choices", {
+            vol.Optional(OPT_GARAGE): sel.EntitySelector(sel.EntitySelectorConfig(domain="cover", multiple=True)),
+            vol.Optional(OPT_ARRIVAL_LIGHTS): LIGHTS,
+            vol.Optional(OPT_ARRIVAL_CLIMATE): sel.EntitySelector(sel.EntitySelectorConfig(domain="climate", multiple=True)),
+            vol.Optional(OPT_NOTIFY): self._phones(),
+        })
 
     async def async_step_scan(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         car = self.config_entry.runtime_data
@@ -237,15 +314,23 @@ class StarPilotOptionsFlow(OptionsFlow):
             if row.get("seen"):
                 return self.async_abort(reason="linked", description_placeholders={"name": row["name"]})
             errors["base"] = "not_linked_yet"
+        return self._code("scan", errors)
+
+    def _code(self, step: str, errors: dict[str, str]) -> ConfigFlowResult:
+        car = self.config_entry.runtime_data
         uri = car.phones.uri(self._linking, home=self.hass.config.location_name, hooks=car.hooks())
         path = offer_link(self.hass, uri)
         try:
             page = get_url(self.hass, require_current_request=True) + path
         except NoURLAvailableError:
             page = path
-        return self.async_show_form(step_id="scan", errors=errors, description_placeholders={"page": page}, data_schema=vol.Schema({
+        return self.async_show_form(step_id=step, errors=errors, description_placeholders={"page": page}, data_schema=vol.Schema({
             vol.Optional("qr"): sel.QrCodeSelector(sel.QrCodeSelectorConfig(
                 data=uri, scale=5, error_correction_level=sel.QrErrorCorrectionLevel.LOW))}))
+
+    @staticmethod
+    def _label(row: Mapping[str, Any]) -> str:
+        return f"{row['name']}, added {dt_util.as_local(dt_util.utc_from_timestamp(row['added'])):%Y-%m-%d}" if row.get("added") else row["name"]
 
     async def async_step_unlink(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         car = self.config_entry.runtime_data
@@ -254,6 +339,6 @@ class StarPilotOptionsFlow(OptionsFlow):
                 car.phones.unlink(phone)
             car.save()
             return self.async_abort(reason="unlinked")
-        rows = [sel.SelectOptionDict(value=phone, label=row["name"]) for phone, row in car.phones.rows.items()]
+        rows = [sel.SelectOptionDict(value=phone, label=self._label(row)) for phone, row in car.phones.rows.items()]
         return self.async_show_form(step_id="unlink", data_schema=vol.Schema({
             vol.Required("phones"): sel.SelectSelector(sel.SelectSelectorConfig(options=rows, multiple=True))}))

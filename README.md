@@ -25,14 +25,18 @@ The garage never moves by itself. It opens or closes only when someone taps.
 
 [![Open StarPilot in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=natehuby76&repository=starpilot-home-assistant&category=integration)
 
-1. Tap the button above. Or in HACS, open the three-dot menu, choose **Custom repositories** and add `https://github.com/natehuby76/starpilot-home-assistant` as an **Integration**.
-2. Download **StarPilot** and restart Home Assistant.
-3. Wake the comma. It appears under **Settings > Devices & services** by itself. If it does not, choose **Add integration**, search for StarPilot and enter the comma's IP address.
-4. Open **Configure** on StarPilot to check the garage, lights, thermostat and phones it chose for you.
+1. Tap the button above, download **StarPilot** and restart Home Assistant. (New to HACS? [Install it first](https://hacs.xyz/docs/use/).)
+2. Wake the comma. Home Assistant finds it by itself under **Settings > Devices & services**. Choose **Add**.
+3. Scan the code with your iPhone to link the StarPilot app, or skip it.
+4. Check the garage, lights, thermostat and phones it picked for you. Done.
 
-## Link the iPhone app
+[![Set up StarPilot](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=starpilot)
 
-Under **Configure**, choose **Link a phone** and scan the code with the phone's camera. Your car and garage then show on the app's Car page, and the garage offer appears over whatever you have open.
+If the button for HACS does not work, open HACS, choose **Custom repositories** in the three-dot menu and add `https://github.com/natehuby76/starpilot-home-assistant` as an **Integration**. If the comma is not found, check that it is awake and on the same network, then use the second button.
+
+## The iPhone app
+
+Once linked, your car and garage show on the app's Car page, and the garage offer appears over whatever you have open. To add another phone later, open **Configure** on StarPilot and choose **Link a phone**. Everything picked during setup can be changed there too.
 
 ## Dashboard card
 
