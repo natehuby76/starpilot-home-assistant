@@ -25,8 +25,8 @@ The garage never moves by itself. It opens or closes only when someone taps.
 
 1. Tap the button above, download **StarPilot** and restart Home Assistant. (New to HACS? [Install it first](https://hacs.xyz/docs/use/).)
 2. Wake the comma. Home Assistant finds it by itself under **Settings > Devices & services**. Choose **Add**.
-3. Scan the code with your iPhone to link the StarPilot app, or skip it.
-4. Check the garage, lights, thermostat and phones it picked for you. Done.
+3. Check the garage, lights, thermostat and phones it picked for you.
+4. Scan the code with your iPhone to link the StarPilot app. The page moves on by itself once it is linked. No iPhone app? Just close it.
 
 [![Set up StarPilot](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=starpilot)
 

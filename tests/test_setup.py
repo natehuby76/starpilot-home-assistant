@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 import re
 import time
@@ -5,7 +6,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF, FlowType
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import EVENT_DATA_ENTRY_FLOW_PROGRESSED, FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.setup import async_setup_component
 from ipaddress import ip_address
@@ -17,6 +18,11 @@ from custom_components.starpilot.coordinator import StarPilotCoordinator
 from custom_components.starpilot.phones import seal, unseal
 
 from .conftest import DEVICE, HOME, drive, entry
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr("custom_components.starpilot.config_flow.LINK_CHECK_SECONDS", 0.01)
 
 
 @pytest.fixture
@@ -72,27 +78,37 @@ async def away(hass, config, comma, clock, meters=8000):
     await step(hass, config, clock)
 
 
-async def finish_setup(home, done, from_frontend=True):
+async def finish_setup(home, done, from_frontend=True, linked=True):
     assert done["type"] is FlowResultType.CREATE_ENTRY
     kind, flow_id = done["next_flow"]
     assert kind is FlowType.OPTIONS_FLOW
+    entry_id = done["result"].entry_id
     flow = home.config_entries.options.async_get(flow_id)
-    assert flow["step_id"] == "welcome"
-    phones = done["result"].runtime_data.phones
-    if from_frontend:
-        flow = await home.config_entries.options.async_init(done["result"].entry_id)
-        flow_id = flow["flow_id"]
-        assert flow["step_id"] == "welcome"
-    assert len(phones.rows) == 1
-    with patch("custom_components.starpilot.config_flow.get_url", return_value="http://ha"):
-        flow = await home.config_entries.options.async_configure(flow_id, {})
     assert flow["step_id"] == "choices"
+    if from_frontend:
+        flow = await home.config_entries.options.async_init(entry_id)
+        flow_id = flow["flow_id"]
+        assert flow["step_id"] == "choices"
+    flow = await home.config_entries.options.async_configure(flow_id)
+    assert len(done["result"].runtime_data.phones.rows) == 1
     picked = {key.schema: key.description["suggested_value"] for key in flow["data_schema"].schema}
     assert picked == {"garage_doors": ["cover.garage"], "arrival_lights": ["light.porch"], "arrival_climate": ["climate.hall"], "notify": ["mobile_app_phone"]}
-    flow = await home.config_entries.options.async_configure(flow_id, {**picked, "arrival_lights": []})
-    assert flow["type"] is FlowResultType.CREATE_ENTRY
-    await home.async_block_till_done()
+    with patch("custom_components.starpilot.config_flow.get_url", return_value="http://ha"):
+        flow = await home.config_entries.options.async_configure(flow_id, {**picked, "arrival_lights": []})
+    assert flow["type"] is FlowResultType.SHOW_PROGRESS and flow["step_id"] == "scan"
+    await asyncio.sleep(0.05)
+    assert len(home.config_entries.options.async_progress()) == 1
     options = done["result"].options
+    if linked:
+        moved = async_capture_events(home, EVENT_DATA_ENTRY_FLOW_PROGRESSED)
+        next(iter(done["result"].runtime_data.phones.rows.values()))["seen"] = 1
+        await home.async_block_till_done()
+        assert [event.data["flow_id"] for event in moved] == [flow_id]
+        flow = await home.config_entries.options.async_configure(flow_id)
+        assert flow["reason"] == "linked"
+    else:
+        home.config_entries.options.async_abort(flow_id)
+    await home.async_block_till_done()
     assert options["arrival_lights"] == [] and options["garage_doors"] == ["cover.garage"] and options["left_behind_lights"]
     assert home.states.get("binary_sensor.starpilot_at_home").state == "on"
     assert home.states.get("sensor.starpilot_state").state == "parked"
@@ -113,12 +129,12 @@ async def test_setup_finds_the_comma_by_itself(home, comma, addresses):
     assert again["reason"] == "already_configured"
 
 
-@pytest.mark.parametrize("from_frontend", [True, False])
-async def test_setup_from_a_discovered_comma(home, comma, from_frontend):
+@pytest.mark.parametrize(("from_frontend", "linked"), [(True, True), (False, True), (True, False)])
+async def test_setup_from_a_discovered_comma(home, comma, from_frontend, linked):
     async_mock_service(home, "notify", "mobile_app_phone")
     flow = await home.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_ZEROCONF}, data=announced("192.168.1.50"))
     assert flow["step_id"] == "confirm"
-    await finish_setup(home, await home.config_entries.flow.async_configure(flow["flow_id"], {}), from_frontend)
+    await finish_setup(home, await home.config_entries.flow.async_configure(flow["flow_id"], {}), from_frontend, linked)
 
 
 async def test_setup_by_address_while_a_discovery_waits(home, comma):
@@ -259,15 +275,16 @@ async def test_linking_and_the_webhook(home, comma, calls, hass_client_no_auth):
     with patch("custom_components.starpilot.config_flow.get_url", return_value="http://ha"):
         flow = await home.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "link"})
         assert flow["step_id"] == "scan"
-        flow = await home.config_entries.options.async_configure(flow["flow_id"], {})
-        assert flow["errors"] == {"base": "not_linked_yet"}
-    uri = next(value for value in flow["data_schema"].schema.values()).config["data"]
+    uri = config.runtime_data.phones.uri(next(iter(config.runtime_data.phones.rows)), home=home.config.location_name, hooks=config.runtime_data.hooks())
     fields = parse_qs(urlsplit(uri).query)
     assert [urlsplit(hook).scheme for hook in fields["hook"]] == ["http", "https"]
     phone, web = fields["id"][0], await hass_client_no_auth()
     page = await web.get(flow["description_placeholders"]["page"].removeprefix("http://ha"))
     assert page.status == 200 and phone in await page.text()
+    code = await web.get(flow["description_placeholders"]["code"])
+    assert code.status == 200 and code.content_type == "image/svg+xml" and b"<svg" in await code.read()
     assert (await web.get(f"/api/starpilot/link/{'x' * 43}")).status == 404
+    assert (await web.get(f"/api/starpilot/link/{'x' * 43}/code.svg")).status == 404
 
     key = config.runtime_data.phones._key(phone)
     hook = urlsplit(fields["hook"][0]).path
@@ -283,7 +300,8 @@ async def test_linking_and_the_webhook(home, comma, calls, hass_client_no_auth):
     assert (await ask("garage_open", "2", target="cover.garage")).status == 403
     assert (await web.post(hook, json={"phone": phone, "sealed": "AAAA"})).status == 403
     assert (await web.post(hook, data=b"no")).status == 400
-    flow = await home.config_entries.options.async_configure(flow["flow_id"], {})
+    await home.async_block_till_done()
+    flow = await home.config_entries.options.async_configure(flow["flow_id"])
     assert flow["reason"] == "linked"
 
 

@@ -38,6 +38,7 @@ from .link import offer_link
 OUTSIDE = re.compile(r"outside|outdoor|porch|driveway|garage|front|exterior|patio|entry", re.IGNORECASE)
 SETUP = f"{DOMAIN}_setup"
 SETUP_SECONDS = 900
+LINK_CHECK_SECONDS = 0.5
 LIGHTS = sel.EntitySelector(sel.EntitySelectorConfig(domain=["light", "switch"], multiple=True))
 
 
@@ -174,14 +175,16 @@ class StarPilotConfigFlow(ConfigFlow, domain=DOMAIN):
 class StarPilotOptionsFlow(OptionsFlow):
     def __init__(self) -> None:
         self._linking: str | None = None
+        self._waiting: asyncio.Task[None] | None = None
+        self._page: dict[str, str] = {}
 
     def _phones(self) -> sel.SelectSelector:
         names = {name for name in self.hass.services.async_services().get("notify", {}) if name.startswith("mobile_app_")}
         return sel.SelectSelector(sel.SelectSelectorConfig(
             options=sorted(names | set(self.config_entry.options.get(OPT_NOTIFY, []))), multiple=True, custom_value=False))
 
-    def _form(self, step: str, fields: Mapping[Any, Any]) -> ConfigFlowResult:
-        return self.async_show_form(step_id=step, data_schema=self.add_suggested_values_to_schema(
+    def _form(self, step: str, fields: Mapping[Any, Any], last: bool | None = None) -> ConfigFlowResult:
+        return self.async_show_form(step_id=step, last_step=last, data_schema=self.add_suggested_values_to_schema(
             vol.Schema(dict(fields)), {**DEFAULTS, **self.config_entry.options}))
 
     def _save(self, fields: tuple[str, ...], user_input: dict[str, Any]) -> ConfigFlowResult:
@@ -197,7 +200,7 @@ class StarPilotOptionsFlow(OptionsFlow):
                 phone = self._link()
                 self.hass.data[SETUP][self.config_entry.entry_id] = (started, phone)
             self._linking = phone
-            return await self.async_step_welcome()
+            return await self.async_step_choices()
         menu = ["link", "arrival", "garage", "briefing", "drives", "offload"]
         if self.config_entry.runtime_data.phones.rows:
             menu.insert(1, "unlink")
@@ -282,51 +285,52 @@ class StarPilotOptionsFlow(OptionsFlow):
             return self.async_abort(reason="too_many_phones")
         return await self.async_step_scan()
 
-    async def async_step_welcome(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self._linking not in self.config_entry.runtime_data.phones.rows:
-            return self.async_abort(reason="link_expired")
+    async def async_step_choices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        fields = (OPT_GARAGE, OPT_ARRIVAL_LIGHTS, OPT_ARRIVAL_CLIMATE, OPT_NOTIFY)
         if user_input is not None:
             self.hass.data[SETUP].pop(self.config_entry.entry_id, None)
             for flow in self.hass.config_entries.options.async_progress_by_handler(self.config_entry.entry_id):
                 if flow["flow_id"] != self.flow_id:
                     self.hass.config_entries.options.async_abort(flow["flow_id"])
-            return await self.async_step_choices()
-        return self._code("welcome", {})
-
-    async def async_step_choices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        fields = (OPT_GARAGE, OPT_ARRIVAL_LIGHTS, OPT_ARRIVAL_CLIMATE, OPT_NOTIFY)
-        if user_input is not None:
-            return self._save(fields, user_input)
+            kept = {key: value for key, value in self.config_entry.options.items() if key not in fields}
+            self.hass.config_entries.async_update_entry(self.config_entry, options={**kept, **user_input})
+            return await self.async_step_scan()
         return self._form("choices", {
             vol.Optional(OPT_GARAGE): sel.EntitySelector(sel.EntitySelectorConfig(domain="cover", multiple=True)),
             vol.Optional(OPT_ARRIVAL_LIGHTS): LIGHTS,
             vol.Optional(OPT_ARRIVAL_CLIMATE): sel.EntitySelector(sel.EntitySelectorConfig(domain="climate", multiple=True)),
             vol.Optional(OPT_NOTIFY): self._phones(),
-        })
+        }, last=False)
+
+    def _row(self) -> dict[str, Any] | None:
+        return self.config_entry.runtime_data.phones.rows.get(self._linking)
+
+    async def _wait(self) -> None:
+        while (row := self._row()) is not None and not row.get("seen"):
+            await asyncio.sleep(LINK_CHECK_SECONDS)
 
     async def async_step_scan(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        car = self.config_entry.runtime_data
-        row = car.phones.rows.get(self._linking)
-        if row is None:
-            return self.async_abort(reason="link_expired")
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            if row.get("seen"):
-                return self.async_abort(reason="linked", description_placeholders={"name": row["name"]})
-            errors["base"] = "not_linked_yet"
-        return self._code("scan", errors)
+        """Moves on by itself as soon as the phone answers."""
+        if self._waiting is None:
+            if self._row() is None:
+                return self.async_abort(reason="link_expired")
+            self._waiting = self.hass.async_create_task(self._wait(), eager_start=False)
+            self._page = self._offer()
+        if self._waiting.done():
+            return self.async_show_progress_done(next_step_id="linked")
+        return self.async_show_progress(step_id="scan", progress_action="scan", progress_task=self._waiting, description_placeholders=self._page)
 
-    def _code(self, step: str, errors: dict[str, str]) -> ConfigFlowResult:
+    async def async_step_linked(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_abort(reason="link_expired" if self._row() is None else "linked")
+
+    def _offer(self) -> dict[str, str]:
         car = self.config_entry.runtime_data
-        uri = car.phones.uri(self._linking, home=self.hass.config.location_name, hooks=car.hooks())
-        path = offer_link(self.hass, uri)
+        path = offer_link(self.hass, car.phones.uri(self._linking, home=self.hass.config.location_name, hooks=car.hooks()))
         try:
             page = get_url(self.hass, require_current_request=True) + path
         except NoURLAvailableError:
             page = path
-        return self.async_show_form(step_id=step, errors=errors, description_placeholders={"page": page}, data_schema=vol.Schema({
-            vol.Optional("qr"): sel.QrCodeSelector(sel.QrCodeSelectorConfig(
-                data=uri, scale=5, error_correction_level=sel.QrErrorCorrectionLevel.LOW))}))
+        return {"page": page, "code": f"{path}/code.svg"}
 
     @staticmethod
     def _label(row: Mapping[str, Any]) -> str:

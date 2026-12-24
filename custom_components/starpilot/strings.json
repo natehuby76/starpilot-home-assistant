@@ -112,14 +112,9 @@
           "offload_script": "Receives the folder and the list of drives, for example to start training on another computer."
         }
       },
-      "welcome": {
-        "title": "Add your phone",
-        "description": "**From another screen:** point the iPhone's camera at this code.\n\n**On the iPhone itself:** [open StarPilot]({page}).\n\nPress Submit once the app shows your home, or to skip this. The code is a key to your home, so do not share it.",
-        "data": {"qr": "Link code"}
-      },
       "choices": {
         "title": "Check what was picked",
-        "description": "These were chosen from what is in your home. Change anything that looks wrong, then press Submit. The garage only moves when you tap.",
+        "description": "These were chosen from what is in your home. Change anything that looks wrong, then go on to add your phone. The garage only moves when you tap.",
         "data": {
           "garage_doors": "Garage doors",
           "arrival_lights": "Lights to turn on when you get home",
@@ -131,9 +126,7 @@
         }
       },
       "scan": {
-        "title": "Scan with your phone",
-        "description": "Point the phone's camera at this code. Already on that phone? [Open StarPilot]({page}) instead.\n\nThis code is a key to your home, so do not share it. It stops working in an hour if no phone uses it.\n\nWhen the app says it is linked, press Submit.",
-        "data": {"qr": "Link code"}
+        "title": "Add your phone"
       },
       "unlink": {
         "title": "Unlink phones",
@@ -141,12 +134,14 @@
       }
     },
     "error": {
-      "folder_not_allowed": "Home Assistant is not allowed to write there. Use a folder under /media, or add yours to allowlist_external_dirs.",
-      "not_linked_yet": "No phone has used the code yet. Open StarPilot on the phone and try again."
+      "folder_not_allowed": "Home Assistant is not allowed to write there. Use a folder under /media, or add yours to allowlist_external_dirs."
+    },
+    "progress": {
+      "scan": "Point your iPhone's camera at this code.\n\n![Link code]({code})\n\nOn the iPhone already? [Open StarPilot]({page}).\n\nThis page moves on by itself once your phone is linked. To add a phone later, just close it.\n\nThe code is a key to your home, so do not share it."
     },
     "abort": {
       "too_many_phones": "Eight phones are already linked. Unlink one first.",
-      "linked": "{name} is linked.",
+      "linked": "Your phone is linked. You can close this and carry on in the StarPilot app.",
       "unlinked": "Those phones can no longer see or control anything here.",
       "link_expired": "That code has expired. Start again."
     }

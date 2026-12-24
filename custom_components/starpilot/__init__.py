@@ -15,7 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import StarPilotCoordinator
-from .link import LinkView
+from .link import CodeView, LinkView
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.DEVICE_TRACKER, Platform.EVENT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -29,6 +29,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if "frontend" in hass.config.components:
         add_extra_js_url(hass, f"{CARD_URL}?1")
     hass.http.register_view(LinkView)
+    hass.http.register_view(CodeView)
     return True
 
 

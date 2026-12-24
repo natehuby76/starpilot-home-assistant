@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 from html import escape
+import io
 import secrets
 import time
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant
+import pyqrcode
 
 from .const import DOMAIN
 
-LIFETIME = 600
+LIFETIME = 3600
 KEY = f"{DOMAIN}_links"
 
 PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer>
@@ -32,14 +34,33 @@ def offer_link(hass: HomeAssistant, uri: str) -> str:
     return f"/api/{DOMAIN}/link/{token}"
 
 
+def _offered(request: web.Request, token: str) -> str | None:
+    row = request.app[KEY_HASS].data.get(KEY, {}).get(token)
+    return None if row is None or time.monotonic() - row[0] > LIFETIME else row[1]
+
+
+class CodeView(HomeAssistantView):
+    url = f"/api/{DOMAIN}/link/{{token}}/code.svg"
+    name = f"api:{DOMAIN}:code"
+    requires_auth = False
+
+    async def get(self, request: web.Request, token: str) -> web.Response:
+        uri = _offered(request, token)
+        if uri is None:
+            return web.Response(status=404)
+        image = io.BytesIO()
+        pyqrcode.create(uri, error="L").svg(image, scale=5, background="#fff", module_color="#000")
+        return web.Response(body=image.getvalue(), content_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
 class LinkView(HomeAssistantView):
     url = f"/api/{DOMAIN}/link/{{token}}"
     name = f"api:{DOMAIN}:link"
     requires_auth = False
 
     async def get(self, request: web.Request, token: str) -> web.Response:
-        row = request.app[KEY_HASS].data.get(KEY, {}).get(token)
-        if row is None or time.monotonic() - row[0] > LIFETIME:
+        uri = _offered(request, token)
+        if uri is None:
             return web.Response(status=404, text="This link has expired. Start again from the StarPilot options.")
-        return web.Response(text=PAGE.format(uri=escape(row[1], quote=True)), content_type="text/html",
+        return web.Response(text=PAGE.format(uri=escape(uri, quote=True)), content_type="text/html",
                             headers={"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
