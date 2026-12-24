@@ -312,6 +312,7 @@ async def test_every_options_page_saves(home, comma, tmp_path):
              "garage": {"left_behind_enabled": False},
              "briefing": {"briefing_enabled": True, "briefing_minutes": 30, "leave_time": "07:30:00"},
              "drives": {"consumption": 30, "consumption_unit": "mpg_us", "battery_low": 12},
+             "timing": {"arrival_minutes": 9, "home_distance": 300, "left_distance": 800, "drive_minutes": 5, "offload_wait": 10},
              "offload": {"offload_enabled": True, "offload_folder": str(tmp_path), "offload_full_logs": False, "offload_check_updates": False}}
     for page, data in pages.items():
         flow = await home.config_entries.options.async_init(config.entry_id)
@@ -321,6 +322,40 @@ async def test_every_options_page_saves(home, comma, tmp_path):
         assert done["type"] is FlowResultType.CREATE_ENTRY, page
         assert data.items() <= config.options.items()
     assert "garage_doors" not in config.options and config.runtime_data.options["garage_doors"] == []
+
+
+async def test_event_timing(home, comma, clock):
+    config = await start(home, home_distance=500, left_distance=1000, drive_minutes=5)
+    left, drives = async_capture_events(home, "starpilot_left"), async_capture_events(home, "starpilot_drive_finished")
+    await away(home, config, comma, clock, 800)
+    assert not left
+    place(comma, 1100)
+    await step(home, config, clock)
+    assert len(left) == 1
+    comma.state = "parked"
+    for route, minutes in (("first", 20), ("short", 3), ("long", 6)):
+        comma.last_drive = drive(route, minutes=minutes)
+        await step(home, config, clock)
+    assert len(drives) == 1 and drives[0].data["minutes"] == 6
+    flow = await home.config_entries.options.async_init(config.entry_id)
+    flow = await home.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "timing"})
+    flow = await home.config_entries.options.async_configure(flow["flow_id"], {
+        "arrival_minutes": 5, "home_distance": 500, "left_distance": 520, "drive_minutes": 0, "offload_wait": 2})
+    assert flow["errors"] == {"left_distance": "left_too_close"}
+
+
+async def test_offload_waits_as_long_as_chosen(home, comma, clock, tmp_path):
+    home.config.allowlist_external_dirs = {str(tmp_path)}
+    config = await start(home, offload_enabled=True, offload_folder=str(tmp_path), offload_wait=10)
+    finished = async_capture_events(home, "starpilot_offload_finished")
+    comma.routes = [{"routeId": "2026-01-01--10-00-00", "segments": [{"segmentName": "2026-01-01--10-00-00--0", "files": {"qlog": True}}]}]
+    comma.files = {("2026-01-01--10-00-00--0", "qlog.zst"): b"q"}
+    await step(home, config, clock, 500)
+    await home.async_block_till_done(wait_background_tasks=True)
+    assert not finished
+    await step(home, config, clock, 130)
+    await home.async_block_till_done(wait_background_tasks=True)
+    assert len(finished) == 1
 
 
 async def test_briefing(home, comma, calls, freezer):

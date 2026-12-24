@@ -12,6 +12,10 @@ OPT_ARRIVAL_LIGHTS = "arrival_lights"
 OPT_ARRIVAL_CLIMATE = "arrival_climate"
 OPT_ARRIVAL_TEMPERATURE = "arrival_temperature"
 OPT_ARRIVAL_SCENE = "arrival_scene"
+OPT_HOME_DISTANCE = "home_distance"
+OPT_LEFT_DISTANCE = "left_distance"
+OPT_DRIVE_MINUTES = "drive_minutes"
+OPT_OFFLOAD_WAIT = "offload_wait"
 OPT_GARAGE = "garage_doors"
 OPT_LEFT_BEHIND = "left_behind_enabled"
 OPT_LEFT_LIGHTS = "left_behind_lights"
@@ -52,6 +56,8 @@ DEFAULTS = {
     OPT_CONSUMPTION: 8.0,
     OPT_CONSUMPTION_UNIT: UNIT_L100,
     OPT_BATTERY_LOW: 11.8,
+    OPT_DRIVE_MINUTES: 0,
+    OPT_OFFLOAD_WAIT: 2,
     OPT_OFFLOAD: False,
     OPT_OFFLOAD_FOLDER: "/media/starpilot",
     OPT_OFFLOAD_FULL: False,

@@ -37,7 +37,8 @@
           "garage": "Garage, left-behind check and notifications",
           "briefing": "Morning briefing",
           "drives": "Drive cards and car battery",
-          "offload": "Copy drive logs at home"
+          "offload": "Copy drive logs at home",
+          "timing": "When events happen"
         }
       },
       "arrival": {
@@ -98,7 +99,7 @@
       },
       "offload": {
         "title": "Copy drive logs at home",
-        "description": "Copies new drive logs from the comma two minutes after you park at home, and stops if you drive off. Video is not copied and nothing is deleted from the comma.",
+        "description": "Copies new drive logs from the comma soon after you park at home, and stops if you drive off. Video is not copied and nothing is deleted from the comma.",
         "data": {
           "offload_enabled": "Copy logs when I get home",
           "offload_folder": "Folder on this Home Assistant",
@@ -110,6 +111,24 @@
           "offload_folder": "Network storage added in Home Assistant shows up under /media or /share.",
           "offload_check_updates": "Only checks. Nothing is installed.",
           "offload_script": "Receives the folder and the list of drives, for example to start training on another computer."
+        }
+      },
+      "timing": {
+        "title": "When events happen",
+        "description": "Decides when StarPilot's events, notifications and at-home status change. While the comma is on your home Wi-Fi, the car always counts as home.",
+        "data": {
+          "arrival_minutes": "Arriving: minutes before home",
+          "home_distance": "Home: within this distance",
+          "left_distance": "Left: past this distance",
+          "drive_minutes": "Drive finished: ignore drives shorter than",
+          "offload_wait": "Copy logs: wait after parking"
+        },
+        "data_description": {
+          "arrival_minutes": "The same setting as under Coming home.",
+          "home_distance": "Leave empty to use the size of your Home zone, at least 100 m.",
+          "left_distance": "Leave empty for 150 m past the home distance.",
+          "drive_minutes": "0 counts every drive.",
+          "offload_wait": "Only used when copying drive logs is on."
         }
       },
       "choices": {
@@ -134,6 +153,7 @@
       }
     },
     "error": {
+      "left_too_close": "This has to be at least 50 m more than the home distance.",
       "folder_not_allowed": "Home Assistant is not allowed to write there. Use a folder under /media, or add yours to allowlist_external_dirs."
     },
     "progress": {

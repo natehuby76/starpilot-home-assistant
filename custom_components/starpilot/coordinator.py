@@ -31,7 +31,8 @@ from .client import GalaxyClient, GalaxyError, WrongDevice
 from .const import (
     CONF_DEVICE, DEFAULTS, DOMAIN, EVENT_ARRIVING, EVENT_DRIVE, EVENT_HOME, EVENT_LEFT, EVENT_OFFLOAD, OFFER_SECONDS,
     OPT_ARRIVAL, OPT_ARRIVAL_CLIMATE, OPT_ARRIVAL_LIGHTS, OPT_ARRIVAL_SCENE, OPT_ARRIVAL_TEMPERATURE, OPT_BATTERY_LOW,
-    OPT_BRIEFING, OPT_BRIEFING_LEAD, OPT_GARAGE, OPT_LEAD, OPT_LEAVE_TIME, OPT_LEFT_BEHIND, OPT_LEFT_LIGHTS, OPT_NOTIFY,
+    OPT_BRIEFING, OPT_BRIEFING_LEAD, OPT_DRIVE_MINUTES, OPT_GARAGE, OPT_HOME_DISTANCE, OPT_LEAD, OPT_LEAVE_TIME, OPT_LEFT_BEHIND,
+    OPT_LEFT_DISTANCE, OPT_LEFT_LIGHTS, OPT_NOTIFY, OPT_OFFLOAD_WAIT,
     OPT_OFFLOAD, OPT_OFFLOAD_FOLDER, OPT_OFFLOAD_FULL, OPT_OFFLOAD_SCRIPT, OPT_OFFLOAD_UPDATE, OPT_PLUG_SENSOR,
     OPT_TRAVEL_SENSOR, OPT_WEATHER,
 )
@@ -45,7 +46,6 @@ POLL_AWAY = timedelta(seconds=15)
 POLL_OFFER = timedelta(seconds=3)
 POLL_LOST = timedelta(seconds=30)
 TUNNEL_REFRESH_SECONDS = 6 * 3600
-OFFLOAD_SETTLE_SECONDS = 120
 OFFLOAD_RETRY_SECONDS = 1800
 OFFLOAD_AGAIN_SECONDS = 6 * 3600
 
@@ -143,7 +143,7 @@ class StarPilotCoordinator(DataUpdateCoordinator[Status | None]):
         zone = self.hass.states.get("zone.home")
         attributes = zone.attributes if zone else {}
         return Home((attributes.get("latitude", self.hass.config.latitude), attributes.get("longitude", self.hass.config.longitude)),
-                    float(attributes.get("radius", 100)))
+                    float(attributes.get("radius", 100)), self.options.get(OPT_HOME_DISTANCE), self.options.get(OPT_LEFT_DISTANCE))
 
     @property
     def at_home(self) -> bool | None:
@@ -493,9 +493,11 @@ class StarPilotCoordinator(DataUpdateCoordinator[Status | None]):
         if status.drive is None or status.state == "driving" or status.drive.route == self._route:
             return
         first, self._route = self._route is None, status.drive.route
-        self.card = drive_card(status.drive, self.options)
         if self._left_at is not None and status.drive.start <= self._left_at + 600 and status.drive.end >= self._left_at:
             self.habits.finished(status.drive.end - self._left_at)
+        if status.drive.seconds < 60 * float(self.options[OPT_DRIVE_MINUTES]):
+            return
+        self.card = drive_card(status.drive, self.options)
         if first:
             return
         self.hass.bus.async_fire(EVENT_DRIVE, {"entry_id": self.config_entry.entry_id, "name": self.name, **self.card})
@@ -509,7 +511,7 @@ class StarPilotCoordinator(DataUpdateCoordinator[Status | None]):
             self._home_since = None
             return
         self._home_since = self._home_since or now
-        if self.options[OPT_OFFLOAD] and now - self._home_since >= OFFLOAD_SETTLE_SECONDS and now >= self._offload_after:
+        if self.options[OPT_OFFLOAD] and now - self._home_since >= 60 * float(self.options[OPT_OFFLOAD_WAIT]) and now >= self._offload_after:
             self.start_offload()
 
     @callback

@@ -57,6 +57,17 @@ def test_leaving_needs_distance_and_the_first_sight_is_silent():
     assert journey.departed_at == 1000
 
 
+def test_distances_can_be_chosen():
+    home = Home((45.0, -75.0), 100, near=500, left=1000)
+    journey = Journey(away=False)
+    assert journey.update(0, at(900), home, local=False, lead=300) == []
+    assert journey.update(15, at(1050), home, local=False, lead=300) == ["left"]
+    assert journey.update(30, at(600, state="parked"), home, local=False, lead=300) == []
+    assert journey.update(45, at(450), home, local=False, lead=300) == ["home"]
+    assert (Home((45.0, -75.0), 400).reach, Home((45.0, -75.0), 400).edge) == (400, 550)
+    assert Home((45.0, -75.0), 400, left=200).edge == 450
+
+
 def test_a_car_without_internet_left_when_it_vanished_driving():
     journey = Journey(away=False)
     journey.update(0, at(0), HOME, local=True, lead=300)

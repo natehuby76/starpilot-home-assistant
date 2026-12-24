@@ -24,10 +24,12 @@ try:
 except ImportError:
     import voluptuous as vol
 
+from .brain import LEAVE_GAP
 from .client import GalaxyClient, GalaxyError, WrongDevice, private_host
 from .const import (
     CONF_DEVICE, DEFAULTS, DOMAIN, OPT_ARRIVAL, OPT_ARRIVAL_CLIMATE, OPT_ARRIVAL_LIGHTS, OPT_ARRIVAL_SCENE, OPT_ARRIVAL_TEMPERATURE,
-    OPT_BATTERY_LOW, OPT_BRIEFING, OPT_BRIEFING_LEAD, OPT_CONSUMPTION, OPT_CONSUMPTION_UNIT, OPT_ENERGY_PRICE, OPT_GARAGE, OPT_LEAD,
+    OPT_BATTERY_LOW, OPT_BRIEFING, OPT_BRIEFING_LEAD, OPT_CONSUMPTION, OPT_CONSUMPTION_UNIT, OPT_DRIVE_MINUTES, OPT_ENERGY_PRICE,
+    OPT_GARAGE, OPT_HOME_DISTANCE, OPT_LEAD, OPT_LEFT_DISTANCE, OPT_OFFLOAD_WAIT,
     OPT_LEAVE_TIME, OPT_LEFT_BEHIND, OPT_LEFT_LIGHTS, OPT_NOTIFY, OPT_OFFLOAD, OPT_OFFLOAD_FOLDER, OPT_OFFLOAD_FULL,
     OPT_OFFLOAD_SCRIPT, OPT_OFFLOAD_UPDATE, OPT_PLUG_SENSOR, OPT_TRAVEL_SENSOR, OPT_WEATHER, UNIT_KWH100, UNIT_L100, UNIT_MPG_UK,
     UNIT_MPG_US,
@@ -201,7 +203,7 @@ class StarPilotOptionsFlow(OptionsFlow):
                 self.hass.data[SETUP][self.config_entry.entry_id] = (started, phone)
             self._linking = phone
             return await self.async_step_choices()
-        menu = ["link", "arrival", "garage", "briefing", "drives", "offload"]
+        menu = ["link", "arrival", "garage", "briefing", "drives", "offload", "timing"]
         if self.config_entry.runtime_data.phones.rows:
             menu.insert(1, "unlink")
         return self.async_show_menu(step_id="init", menu_options=menu)
@@ -270,6 +272,24 @@ class StarPilotOptionsFlow(OptionsFlow):
             vol.Optional(OPT_OFFLOAD_SCRIPT): sel.EntitySelector(sel.EntitySelectorConfig(domain="script")),
         })
         return self.async_show_form(step_id="offload", errors=errors, data_schema=self.add_suggested_values_to_schema(
+            schema, user_input or {**DEFAULTS, **self.config_entry.options}))
+
+    async def async_step_timing(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        fields = (OPT_LEAD, OPT_HOME_DISTANCE, OPT_LEFT_DISTANCE, OPT_DRIVE_MINUTES, OPT_OFFLOAD_WAIT)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            near, left = user_input.get(OPT_HOME_DISTANCE), user_input.get(OPT_LEFT_DISTANCE)
+            if near is None or left is None or left >= near + LEAVE_GAP:
+                return self._save(fields, user_input)
+            errors[OPT_LEFT_DISTANCE] = "left_too_close"
+        schema = vol.Schema({
+            vol.Required(OPT_LEAD): _number(1, 30, 1, "min"),
+            vol.Optional(OPT_HOME_DISTANCE): _number(50, 2000, 10, "m"),
+            vol.Optional(OPT_LEFT_DISTANCE): _number(100, 5000, 10, "m"),
+            vol.Required(OPT_DRIVE_MINUTES): _number(0, 60, 1, "min"),
+            vol.Required(OPT_OFFLOAD_WAIT): _number(0, 120, 1, "min"),
+        })
+        return self.async_show_form(step_id="timing", errors=errors, data_schema=self.add_suggested_values_to_schema(
             schema, user_input or {**DEFAULTS, **self.config_entry.options}))
 
     def _link(self) -> str:

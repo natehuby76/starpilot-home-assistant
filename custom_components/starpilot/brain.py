@@ -14,6 +14,7 @@ from .model import Drive, Status
 EARTH_METERS = 6_371_000
 MIN_HOME_RADIUS = 100
 LEAVE_MARGIN = 150
+LEAVE_GAP = 50
 ROAD_FACTOR = 1.3
 CLOSING_SECONDS = 45
 CLOSING_WINDOW = 180
@@ -33,10 +34,16 @@ def distance(a: tuple[float, float], b: tuple[float, float]) -> float:
 class Home:
     center: tuple[float, float]
     radius: float
+    near: float | None = None
+    left: float | None = None
 
     @property
     def reach(self) -> float:
-        return max(MIN_HOME_RADIUS, self.radius)
+        return max(MIN_HOME_RADIUS, self.radius) if self.near is None else self.near
+
+    @property
+    def edge(self) -> float:
+        return self.reach + LEAVE_MARGIN if self.left is None else max(self.left, self.reach + LEAVE_GAP)
 
 
 class Journey:
@@ -55,12 +62,12 @@ class Journey:
 
     def _estimate(self, now: float, status: Status, home: Home, gap: float) -> float | None:
         if status.destination is not None:
-            if distance(status.destination, home.center) > home.reach + LEAVE_MARGIN:
+            if distance(status.destination, home.center) > home.edge:
                 return None
             if status.remaining is not None:
                 return status.remaining
         elif status.prediction is not None and status.confidence >= 0.6 and \
-                distance(status.prediction, home.center) > home.reach + LEAVE_MARGIN:
+                distance(status.prediction, home.center) > home.edge:
             return None
         rows = [row for row in self._samples if now - row[0] <= CLOSING_WINDOW]
         if len(rows) < 3 or rows[-1][0] - rows[0][0] < CLOSING_SECONDS:
@@ -92,7 +99,7 @@ class Journey:
         elif gap is None or not fresh:
             at_home = None
         else:
-            at_home = True if gap <= home.reach else False if gap > home.reach + LEAVE_MARGIN else None
+            at_home = True if gap <= home.reach else False if gap > home.edge else None
 
         if at_home:
             arrived = self.away is True

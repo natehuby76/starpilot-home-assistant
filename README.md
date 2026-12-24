@@ -48,13 +48,15 @@ type: custom:starpilot-card
 
 These events can start your own automations:
 
-| Event | When |
-| --- | --- |
-| `starpilot_arriving` | The car is close to home |
-| `starpilot_home` | The car got home |
-| `starpilot_left` | The car left home |
-| `starpilot_drive_finished` | A drive ended, with its details |
-| `starpilot_offload_finished` | New drive logs were copied, with `folder` and `drives` |
+| Event | When | What you can adjust |
+| --- | --- | --- |
+| `starpilot_arriving` | The car is close to home | How many minutes before |
+| `starpilot_home` | The car got home | How close counts as home |
+| `starpilot_left` | The car left home | How far counts as left |
+| `starpilot_drive_finished` | A drive ended, with its details | The shortest drive that counts |
+| `starpilot_offload_finished` | New drive logs were copied, with `folder` and `drives` | How long to wait after parking |
+
+Adjust them under **Configure > When events happen**.
 
 ## Privacy
 
